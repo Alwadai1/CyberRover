@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberRover · لوحة المتابعة المباشرة</title>
+<style>
+:root{--bg:#0b1220;--panel:#121b2e;--line:#22314f;--text:#e6edf7;--muted:#8fa0bd;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:#0d1628}
+header h1{font-size:20px;margin:0;font-weight:600}
+header .sub{color:var(--muted);font-size:13px}
+.sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#16223b;color:var(--text);padding:8px 14px;border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:#04111d;border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+.pill{padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--muted)}
+.pill.on{color:var(--ok);border-color:var(--ok)}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;padding:16px 20px;max-width:1300px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600}
+#alert{display:none;grid-column:1/-1;background:#3b0d12;border:1px solid var(--bad);color:#fecaca;border-radius:12px;padding:14px 16px;font-size:17px;animation:blink 1s infinite}
+@keyframes blink{50%{border-color:#7f1d1d}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:#0e172a;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:26px}
+.stat span{font-size:12px;color:var(--muted)}
+svg text{font-family:inherit}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--muted);font-weight:500}
+td.mono{font-family:Consolas,monospace;direction:ltr;text-align:left}
+.st{padding:2px 8px;border-radius:6px;font-size:12px}
+.T{background:#052e1a;color:#86efac}.U{background:#3a2a05;color:#fcd34d}.R{background:#450a0a;color:#fca5a5}
+#log{height:220px;overflow:auto;font-size:13px;color:var(--muted);white-space:pre-wrap}
+.cps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.cp{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;text-align:center;color:var(--muted)}
+.cp.ok{border-color:var(--ok);color:var(--text)}.cp.bad{border-color:var(--bad);color:#fecaca}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CyberRover · المفتش الأمني للشبكات اللاسلكية</h1>
+    <div class="sub">الكلية التقنية بظهران الجنوب · لوحة المتابعة المباشرة</div>
+  </div>
+  <div class="sp"></div>
+  <span id="conn" class="pill">غير متصل</span>
+  <button id="btnConnect" class="primary">اتصال بالروبوت (Bluetooth)</button>
+  <button id="btnLearn" disabled>تعلّم الشبكات الموثوقة</button>
+  <button id="btnScan" disabled>فحص يدوي</button>
+  <button id="btnDemo">وضع العرض التجريبي</button>
+</header>
+
+<main>
+  <div id="alert"></div>
+
+  <section class="card">
+    <h2>خريطة المبنى ونقاط التفتيش</h2>
+    <svg id="map" viewBox="0 0 600 300" width="100%">
+      <rect x="10" y="10" width="580" height="280" rx="10" fill="#0e172a" stroke="#22314f"/>
+      <rect x="70" y="60" width="460" height="180" rx="40" fill="none" stroke="#e6edf7" stroke-width="6" opacity=".8"/>
+      <g id="cpMarks"></g>
+      <circle id="robot" cx="300" cy="60" r="12" fill="#38bdf8" stroke="#04111d" stroke-width="3"/>
+    </svg>
+    <div class="cps" id="cpCards"></div>
+  </section>
+
+  <section class="card">
+    <h2>ملخص آخر فحص</h2>
+    <div class="stats">
+      <div class="stat"><b id="sN">0</b><span>شبكات مكتشفة</span></div>
+      <div class="stat"><b id="sT" style="color:var(--ok)">0</b><span>موثوقة</span></div>
+      <div class="stat"><b id="sU" style="color:var(--warn)">0</b><span>غير معروفة</span></div>
+      <div class="stat"><b id="sR" style="color:var(--bad)">0</b><span>مشبوهة</span></div>
+    </div>
+    <p class="note" id="baseInfo">القائمة البيضاء: —</p>
+    <p class="note" id="robotState">حالة الروبوت: بانتظار الاتصال</p>
+  </section>
+
+  <section class="card" style="grid-column:1/-1">
+    <h2 id="tblTitle">الشبكات في آخر نقطة تفتيش</h2>
+    <table>
+      <thead><tr><th>الحالة</th><th>اسم الشبكة (SSID)</th><th>العنوان (BSSID)</th><th>القناة</th><th>الإشارة</th><th>التشفير</th></tr></thead>
+      <tbody id="nets"><tr><td colspan="6" style="color:var(--muted)">لا توجد بيانات بعد</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card" style="grid-column:1/-1">
+    <h2>سجل الأحداث</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<footer>Web Bluetooth يعمل في Chrome أو Edge على الحاسب وأندرويد · CyberRover © 2026</footer>
+
+<script>
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const CP=[{n:'يدوي',x:300,y:150},{n:'المدخل',x:300,y:60},{n:'المختبر',x:530,y:150},{n:'الإدارة',x:300,y:240},{n:'غرفة الخوادم',x:70,y:150}];
+const AUTH=['مفتوحة','WEP','WPA','WPA2','WPA/WPA2','WPA2-Ent','WPA3','WPA2/WPA3','WAPI','OWE','WPA3-Ent'];
+const ST={T:'موثوقة',U:'غير معروفة',R:'مشبوهة'};
+let rxChar=null, buf='', curNets=[], demoTimer=null;
+const $=id=>document.getElementById(id);
+
+function log(m){const d=new Date().toLocaleTimeString('en-GB');$('log').textContent=`[${d}] ${m}\n`+$('log').textContent;}
+
+function drawMap(){
+  let g='', cards='';
+  for(let i=1;i<=4;i++){const c=CP[i];
+    g+=`<g><rect x="${c.x-26}" y="${c.y-8}" width="52" height="16" fill="#e6edf7" opacity=".9"/><text x="${c.x}" y="${c.y+(c.y<100?-18:c.y>200?32:34)}" text-anchor="middle" fill="#8fa0bd" font-size="13">${i} · ${c.n}</text><circle id="dot${i}" cx="${c.x}" cy="${c.y}" r="6" fill="#22314f"/></g>`;
+    cards+=`<div class="cp" id="card${i}"><b>${i} · ${c.n}</b><div id="cardTxt${i}">لم يُفحص</div></div>`;}
+  $('cpMarks').innerHTML=g; $('cpCards').innerHTML=cards;
+}
+drawMap();
+
+function moveRobot(cp){const c=CP[cp]||CP[0];const r=$('robot');r.setAttribute('cx',c.x);r.setAttribute('cy',c.y);}
+
+function showAlert(cp,ssid){
+  $('alert').style.display='block';
+  $('alert').innerHTML=`⚠️ تنبيه أمني: اكتُشفت نقطة وصول مزيفة (توأم شرير) باسم <b>${ssid||'(مخفية)'}</b> عند نقطة التفتيش ${cp} · ${(CP[cp]||CP[0]).n}`;
+}
+
+function render(){
+  const rows=curNets.sort((a,b)=>({R:0,U:1,T:2}[a.st]-{R:0,U:1,T:2}[b.st])||b.r-a.r).map(n=>
+    `<tr><td><span class="st ${n.st}">${ST[n.st]}</span></td><td>${n.s?escapeHtml(n.s):'<i style="color:#8fa0bd">(شبكة مخفية)</i>'}</td><td class="mono">${n.b}</td><td>${n.c}</td><td class="mono">${n.r} dBm</td><td>${AUTH[n.a]??n.a}</td></tr>`).join('');
+  $('nets').innerHTML=rows||'<tr><td colspan="6">لا توجد شبكات</td></tr>';
+}
+function escapeHtml(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function handle(o){
+  switch(o.t){
+    case 'run': $('robotState').textContent='حالة الروبوت: بدأ الجولة'; log('بدأت الجولة'); break;
+    case 'cp': curNets=[]; moveRobot(o.cp); $('tblTitle').textContent=`الشبكات عند نقطة التفتيش ${o.cp} · ${(CP[o.cp]||CP[0]).n}`;
+      $('robotState').textContent=`حالة الروبوت: يفحص عند ${(CP[o.cp]||CP[0]).n}`; log(`وصل إلى نقطة التفتيش ${o.cp}`); break;
+    case 'net': curNets.push(o); render(); if(o.st==='R') showAlert(o.cp,o.s); break;
+    case 'sum': $('sN').textContent=o.n;$('sT').textContent=o.tr;$('sU').textContent=o.un;$('sR').textContent=o.ro;
+      if(o.cp>=1&&o.cp<=4){const c=$('card'+o.cp);c.className='cp '+(o.ro?'bad':'ok');$('cardTxt'+o.cp).textContent=`${o.n} شبكات · ${o.ro} مشبوهة`;
+        $('dot'+o.cp).setAttribute('fill',o.ro?'#ef4444':'#22c55e');}
+      if(!o.ro) log(`نقطة ${o.cp}: ${o.n} شبكات، لا تهديد`); else log(`نقطة ${o.cp}: ${o.ro} شبكة مشبوهة!`);
+      $('robotState').textContent='حالة الروبوت: يكمل الجولة'; break;
+    case 'obs': $('robotState').textContent=o.v?'حالة الروبوت: عائق أمامه، متوقف':'حالة الروبوت: الطريق خالٍ'; if(o.v) log('عائق أمام الروبوت'); break;
+    case 'learn': $('baseInfo').textContent=`القائمة البيضاء: ${o.n} نقطة وصول موثوقة`; log(`حُفظت القائمة البيضاء (${o.n})`); break;
+    case 'hb': $('baseInfo').textContent=`القائمة البيضاء: ${o.base} نقطة وصول موثوقة · مدة التشغيل ${o.up} ث`; break;
+  }
+}
+
+function onData(e){
+  buf+=new TextDecoder().decode(e.target.value);
+  let i; while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+    if(line) try{handle(JSON.parse(line));}catch(err){log('?? '+line);}}
+}
+
+async function connect(){
+  if(!navigator.bluetooth){alert('المتصفح لا يدعم Web Bluetooth. استخدم Chrome أو Edge على الحاسب أو أندرويد.');return;}
+  try{
+    const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'CyberRover'}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',()=>{setConn(false);log('انقطع الاتصال');});
+    const srv=await dev.gatt.connect(); const svc=await srv.getPrimaryService(SVC);
+    const tx=await svc.getCharacteristic(TX); rxChar=await svc.getCharacteristic(RX);
+    await tx.startNotifications(); tx.addEventListener('characteristicvaluechanged',onData);
+    setConn(true); stopDemo(); log('تم الاتصال بـ '+dev.name);
+  }catch(err){log('فشل الاتصال: '+err.message);}
+}
+function setConn(on){$('conn').textContent=on?'متصل':'غير متصل';$('conn').className='pill'+(on?' on':'');$('btnLearn').disabled=!on;$('btnScan').disabled=!on;}
+async function send(cmd){if(rxChar) await rxChar.writeValue(new TextEncoder().encode(cmd));log('أُرسل الأمر '+cmd);}
+
+$('btnConnect').onclick=connect;
+$('btnLearn').onclick=()=>{if(confirm('سيحفظ الروبوت كل الشبكات الحالية كشبكات موثوقة. متابعة؟'))send('LEARN');};
+$('btnScan').onclick=()=>send('SCAN');
+$('btnDemo').onclick=()=>demoTimer?stopDemo():startDemo();
+
+// ---------- demo mode (recorded patrol) ----------
+const DEMO_BASE=[{s:'TVTC-Staff',b:'B0:73:5D:C2:F5:12',c:6,a:3},{s:'TVTC-Guest',b:'B0:73:5D:C2:F5:16',c:6,a:3},{s:'Lab-AP',b:'CE:AC:F7:69:1B:F1',c:11,a:3},{s:'',b:'B0:73:5D:C2:E1:8A',c:13,a:3},{s:'DIRECT-3f-HP M130f',b:'B2:52:16:52:51:3F',c:6,a:3}];
+function demoScript(){
+  const S=[{t:'learn',n:5},{t:'run'}];
+  const plan=[[1,[]],[2,[{s:'Printer-Setup',b:'DA:0F:99:86:F9:47',c:6,a:0,st:'U'}]],[3,[{s:'TVTC-Staff',b:'5A:11:22:33:44:55',c:6,a:0,st:'R'}]],[4,[]]];
+  for(const [cp,extra] of plan){
+    S.push({t:'cp',cp});
+    const nets=DEMO_BASE.map(n=>({...n,r:-40-Math.floor(Math.random()*45),st:'T'})).concat(extra.map(n=>({...n,r:-38})));
+    nets.forEach(n=>S.push({t:'net',cp,...n}));
+    const tr=nets.filter(n=>n.st==='T').length,ro=nets.filter(n=>n.st==='R').length;
+    S.push({t:'sum',cp,n:nets.length,tr,un:nets.length-tr-ro,ro});
+  }
+  return S;
+}
+function startDemo(){
+  const S=demoScript(); let i=0; $('btnDemo').textContent='إيقاف العرض التجريبي'; log('بدأ وضع العرض التجريبي (بيانات مسجّلة)');
+  demoTimer=setInterval(()=>{ if(i>=S.length){stopDemo();return;} const o=S[i++]; handle(o); },350);
+}
+function stopDemo(){ if(demoTimer){clearInterval(demoTimer);demoTimer=null;} $('btnDemo').textContent='وضع العرض التجريبي'; }
+</script>
+</body>
+</html>
