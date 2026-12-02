@@ -142,6 +142,7 @@ function handle(o){
         $('dot'+o.cp).setAttribute('fill',o.ro?'#ef4444':'#22c55e');}
       if(!o.ro) log(`نقطة ${o.cp}: ${o.n} شبكات، لا تهديد`); else log(`نقطة ${o.cp}: ${o.ro} شبكة مشبوهة!`);
       $('robotState').textContent='حالة الروبوت: يكمل الجولة'; break;
+    case 'lost': $('robotState').textContent='حالة الروبوت: فقد الخط، متوقف'; log('الروبوت فقد الخط'); break;
     case 'obs': $('robotState').textContent=o.v?'حالة الروبوت: عائق أمامه، متوقف':'حالة الروبوت: الطريق خالٍ'; if(o.v) log('عائق أمام الروبوت'); break;
     case 'learn': $('baseInfo').textContent=`القائمة البيضاء: ${o.n} نقطة وصول موثوقة`; log(`حُفظت القائمة البيضاء (${o.n})`); break;
     case 'hb': $('baseInfo').textContent=`القائمة البيضاء: ${o.base} نقطة وصول موثوقة · مدة التشغيل ${o.up} ث`; break;

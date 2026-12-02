@@ -163,6 +163,7 @@ void handleLink(String m) {
   if (m.startsWith("CP:")) doScan(m.substring(3).toInt());
   else if (m == "OBS:1") { bleSend("{\"t\":\"obs\",\"v\":1}"); lcdShow("Obstacle ahead", "Robot waiting.."); }
   else if (m == "OBS:0") { bleSend("{\"t\":\"obs\",\"v\":0}"); }
+  else if (m == "LOST")  { bleSend("{\"t\":\"lost\"}"); lcdShow("Line lost!", "Place on track"); }
   else if (m == "RUN")   { bleSend("{\"t\":\"run\"}"); lcdShow("Patrol started", "Baseline: " + String(baseN)); }
 }
 

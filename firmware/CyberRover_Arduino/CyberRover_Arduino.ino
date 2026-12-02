@@ -30,7 +30,7 @@ SoftwareSerial link(A3, 11);   // RX (unused), TX -> ESP32
 #define S_RIGHT 7
 #define IR_L A1        // obstacle = LOW
 #define IR_R A2
-#define USE_IR_SIDES true
+#define USE_IR_SIDES false   // front-corner IR sensors: off by default (walls of the model can trigger them)
 #define TRIG 12
 #define ECHO 13
 #define SERVO_PIN 10
@@ -42,12 +42,16 @@ const int TURN_SLOW = 70;      // inner wheel turns backwards at this speed
 const int NUM_CP = 4;          // checkpoints on the track
 const unsigned long SCAN_WAIT = 6000;   // ms stopped at each checkpoint
 const int OBST_CM = 15;
+const unsigned long LOST_MS = 1500;     // stop if the line is lost this long
+#define MOTOR_TEST 0                    // 1 = run a motor direction test only
 
 Servo head;
 int cp = 0;
 int lastTurn = 0;              // -1 left, 1 right
 unsigned long cpCooldown = 0;
 bool obstacle = false;
+unsigned long lostSince = 0;
+bool lostSent = false;
 
 void motor(int l, int r) {     // -255 .. 255
   digitalWrite(L_DIR, l >= 0 ? L_FWD : !L_FWD);
@@ -92,6 +96,16 @@ void setup() {
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
   stopAll();
   head.attach(SERVO_PIN); head.write(90); delay(500); head.detach();  // look ahead
+#if MOTOR_TEST
+  // Expected: forward 1 s, spin LEFT 1 s, spin RIGHT 1 s, stop.
+  // Wrong side backwards -> flip that *_FWD. Left/right swapped -> swap L_ and R_ pins.
+  delay(2000);
+  motor(BASE, BASE); delay(1000);
+  motor(-BASE, BASE); delay(1000);
+  motor(BASE, -BASE); delay(1000);
+  stopAll();
+  while (true) {}
+#endif
   delay(3000);                      // time to place the robot on the line
   link.println("RUN");
 }
@@ -116,10 +130,18 @@ void loop() {
     if (digitalRead(S_LEFT) && digitalRead(S_RIGHT)) { checkpoint(); return; }
   }
 
+  if (L || M || R) { lostSince = 0; lostSent = false; }
+
   if (M && !L && !R)        { motor(BASE, BASE); lastTurn = 0; }
   else if (L && !R)         { motor(-TURN_SLOW, TURN_FAST); lastTurn = -1; }
   else if (R && !L)         { motor(TURN_FAST, -TURN_SLOW); lastTurn = 1; }
   else if (!L && !M && !R) {                 // line lost: keep turning the last way
+    if (!lostSince) lostSince = millis();
+    if (millis() - lostSince > LOST_MS) {    // give up safely instead of driving off the table
+      stopAll();
+      if (!lostSent) { link.println("LOST"); lostSent = true; }
+      return;
+    }
     if (lastTurn < 0)       motor(-TURN_SLOW, TURN_FAST);
     else if (lastTurn > 0)  motor(TURN_FAST, -TURN_SLOW);
     else                    motor(BASE, BASE);
