@@ -15,9 +15,7 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <Preferences.h>
-#include <BLEDevice.h>
-#include <BLEServer.h>
-#include <BLE2902.h>
+#include <BLE.h>            // arduino-esp32 v4.x BLE API (BLEStream = Nordic UART)
 
 #define LINK_RX 16
 #define LINK_TX 17
@@ -26,16 +24,10 @@
 
 const char* CP_NAMES[] = {"Manual", "Entrance", "Lab", "Admin", "ServerRoom"};
 
-#define SVC_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-#define RX_UUID  "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-#define TX_UUID  "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-
 LiquidCrystal_I2C* lcd;
 Preferences prefs;
-BLECharacteristic* txChar;
-volatile bool bleConnected = false;
-volatile bool cmdReady = false;
-String bleCmd;
+BLEStream bleStream;
+String bleBuf;
 String linkBuf;
 
 String baseSsid[MAX_BASE];
@@ -62,29 +54,14 @@ String esc(const String& s) {
 
 void bleSend(const String& line) {
   Serial.println(line);
-  if (!bleConnected) return;
+  if (!bleStream.isConnected()) return;
   String s = line + "\n";
   for (unsigned int i = 0; i < s.length(); i += 20) {
     String part = s.substring(i, i + 20);
-    txChar->setValue((uint8_t*)part.c_str(), part.length());
-    txChar->notify();
+    bleStream.write((const uint8_t*)part.c_str(), part.length());
     delay(10);
   }
 }
-
-// ---------- BLE ----------
-class SrvCB : public BLEServerCallbacks {
-  void onConnect(BLEServer* s) { bleConnected = true; }
-  void onDisconnect(BLEServer* s) { bleConnected = false; BLEDevice::startAdvertising(); }
-};
-
-class RxCB : public BLECharacteristicCallbacks {
-  void onWrite(BLECharacteristic* c) {
-    bleCmd = String(c->getValue().c_str());
-    bleCmd.trim(); bleCmd.toUpperCase();
-    cmdReady = true;
-  }
-};
 
 // ---------- baseline (whitelist) ----------
 void saveBase() {
@@ -218,20 +195,7 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
 
-  BLEDevice::init("CyberRover");
-  BLEServer* srv = BLEDevice::createServer();
-  srv->setCallbacks(new SrvCB());
-  BLEService* svc = srv->createService(SVC_UUID);
-  txChar = svc->createCharacteristic(TX_UUID, BLECharacteristic::PROPERTY_NOTIFY);
-  txChar->addDescriptor(new BLE2902());
-  BLECharacteristic* rx = svc->createCharacteristic(RX_UUID,
-      BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
-  rx->setCallbacks(new RxCB());
-  svc->start();
-  BLEAdvertising* adv = BLEDevice::getAdvertising();
-  adv->addServiceUUID(SVC_UUID);
-  adv->setScanResponse(true);
-  BLEDevice::startAdvertising();
+  bleStream.begin("CyberRover");
 
   lcdShow("CyberRover Ready", "Baseline: " + String(baseN));
 }
@@ -243,7 +207,14 @@ void loop() {
     else if (ch != '\r' && linkBuf.length() < 40) linkBuf += ch;
   }
 
-  if (cmdReady) { cmdReady = false; handleCmd(bleCmd); }
+  while (bleStream.available()) {
+    char ch = bleStream.read();
+    if (ch == '\n' || ch == '\r') {
+      bleBuf.trim(); bleBuf.toUpperCase();
+      if (bleBuf.length()) handleCmd(bleBuf);
+      bleBuf = "";
+    } else if (bleBuf.length() < 20) bleBuf += ch;
+  }
 
   static unsigned long pressed = 0;
   if (digitalRead(BOOT_BTN) == LOW) {

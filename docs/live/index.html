@@ -166,7 +166,7 @@ async function connect(){
   }catch(err){log('فشل الاتصال: '+err.message);}
 }
 function setConn(on){$('conn').textContent=on?'متصل':'غير متصل';$('conn').className='pill'+(on?' on':'');$('btnLearn').disabled=!on;$('btnScan').disabled=!on;}
-async function send(cmd){if(rxChar) await rxChar.writeValue(new TextEncoder().encode(cmd));log('أُرسل الأمر '+cmd);}
+async function send(cmd){if(rxChar) await rxChar.writeValue(new TextEncoder().encode(cmd+'\n'));log('أُرسل الأمر '+cmd);}
 
 $('btnConnect').onclick=connect;
 $('btnLearn').onclick=()=>{if(confirm('سيحفظ الروبوت كل الشبكات الحالية كشبكات موثوقة. متابعة؟'))send('LEARN');};
