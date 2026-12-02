@@ -29,6 +29,8 @@ Preferences prefs;
 BLEStream bleStream;
 String bleBuf;
 String linkBuf;
+String lcdL1 = "CyberRover", lcdL2 = "";
+byte lcdAddr = 0x27;
 
 String baseSsid[MAX_BASE];
 String baseBssid[MAX_BASE];
@@ -37,6 +39,7 @@ int baseN = 0;
 
 // ---------- helpers ----------
 void lcdShow(const String& a, const String& b) {
+  lcdL1 = a; lcdL2 = b;
   lcd->clear();
   lcd->setCursor(0, 0); lcd->print(a.substring(0, 16));
   lcd->setCursor(0, 1); lcd->print(b.substring(0, 16));
@@ -180,12 +183,12 @@ void setup() {
   pinMode(BOOT_BTN, INPUT_PULLUP);
 
   Wire.begin(21, 22);
-  byte addr = 0x27;
+  delay(300);
   for (byte a = 1; a < 127; a++) {
     Wire.beginTransmission(a);
-    if (Wire.endTransmission() == 0) { addr = a; break; }
+    if (Wire.endTransmission() == 0) { lcdAddr = a; break; }
   }
-  lcd = new LiquidCrystal_I2C(addr, 16, 2);
+  lcd = new LiquidCrystal_I2C(lcdAddr, 16, 2);
   lcd->init(); lcd->backlight();
   lcdShow("CyberRover", "Booting...");
 
@@ -196,6 +199,9 @@ void setup() {
   WiFi.disconnect();
 
   bleStream.begin("CyberRover");
+  delay(200);
+  Wire.begin(21, 22);
+  lcd->init(); lcd->backlight();
 
   lcdShow("CyberRover Ready", "Baseline: " + String(baseN));
 }
@@ -229,6 +235,9 @@ void loop() {
   static unsigned long hb = 0;
   if (millis() - hb > 5000) {
     hb = millis();
+    lcd->init(); lcd->backlight();               // keep the LCD alive
+    lcd->setCursor(0, 0); lcd->print(lcdL1.substring(0, 16));
+    lcd->setCursor(0, 1); lcd->print(lcdL2.substring(0, 16));
     bleSend("{\"t\":\"hb\",\"base\":" + String(baseN) + ",\"up\":" + String(millis() / 1000) + "}");
   }
 }
