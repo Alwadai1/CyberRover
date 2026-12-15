@@ -113,6 +113,8 @@ const CP=[{n:'يدوي',x:170,y:640,v:1},{n:'المدخل',x:170,y:490,v:1},{n:'
 const AUTH=['مفتوحة','WEP','WPA','WPA2','WPA/WPA2','WPA2-Ent','WPA3','WPA2/WPA3','WAPI','OWE','WPA3-Ent'];
 const ST={T:'موثوقة',U:'غير معروفة',R:'مشبوهة'};
 let rxChar=null, buf='', curNets=[], demoTimer=null;
+const WIFI = location.protocol==='http:' && !location.hostname.endsWith('github.io') && location.hostname!=='localhost';
+let seq=0, wifiOk=false;
 const $=id=>document.getElementById(id);
 
 function log(m){const d=new Date().toLocaleTimeString('en-GB');$('log').textContent=`[${d}] ${m}\n`+$('log').textContent;}
@@ -175,10 +177,22 @@ async function connect(){
     setConn(true); stopDemo(); log('تم الاتصال بـ '+dev.name);
   }catch(err){log('فشل الاتصال: '+err.message);}
 }
-function setConn(on){$('conn').textContent=on?'متصل':'غير متصل';$('conn').className='pill'+(on?' on':'');$('btnLearn').disabled=!on;$('btnScan').disabled=!on;}
-async function send(cmd){if(rxChar) await rxChar.writeValue(new TextEncoder().encode(cmd+'\n'));log('أُرسل الأمر '+cmd);}
+function setConn(on){$('conn').textContent=on?(WIFI?'متصل عبر Wi-Fi':'متصل عبر Bluetooth'):'غير متصل';$('conn').className='pill'+(on?' on':'');$('btnLearn').disabled=!on;$('btnScan').disabled=!on;}
+async function send(cmd){
+  if(WIFI){ try{ await fetch('/api/cmd?c='+encodeURIComponent(cmd)); }catch(e){} }
+  else if(rxChar) await rxChar.writeValue(new TextEncoder().encode(cmd+'\n'));
+  log('أُرسل الأمر '+cmd);}
+async function poll(){
+  try{
+    const r=await fetch('/api/events?since='+seq,{cache:'no-store'}); const j=await r.json();
+    if(!wifiOk){wifiOk=true;setConn(true);stopDemo();log('تم الاتصال بالروبوت عبر شبكة CyberRover-SOC');}
+    seq=j.seq; (j.lines||[]).forEach(o=>{try{handle(o);}catch(e){}});
+  }catch(e){ if(wifiOk){wifiOk=false;setConn(false);log('انقطع الاتصال، جارٍ إعادة المحاولة...');} }
+  setTimeout(poll,800);
+}
 
 $('btnConnect').onclick=connect;
+if(WIFI){ $('btnConnect').style.display='none'; poll(); }
 $('btnLearn').onclick=()=>{if(confirm('سيحفظ الروبوت كل الشبكات الحالية كشبكات موثوقة. متابعة؟'))send('LEARN');};
 $('btnScan').onclick=()=>send('SCAN');
 $('btnDemo').onclick=()=>demoTimer?stopDemo():startDemo();
