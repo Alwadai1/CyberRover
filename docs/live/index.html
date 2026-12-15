@@ -62,11 +62,20 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
 
   <section class="card">
     <h2>خريطة المبنى ونقاط التفتيش</h2>
-    <svg id="map" viewBox="0 0 600 300" width="100%">
-      <rect x="10" y="10" width="580" height="280" rx="10" fill="#0e172a" stroke="#22314f"/>
-      <rect x="70" y="60" width="460" height="180" rx="40" fill="none" stroke="#e6edf7" stroke-width="6" opacity=".8"/>
+    <svg id="map" viewBox="0 0 660 900" width="100%" style="max-height:520px">
+      <rect x="10" y="10" width="640" height="880" rx="8" fill="#0e172a" stroke="#22314f" stroke-width="4"/>
+      <g fill="#16223b" stroke="#2c3d63" stroke-width="3">
+        <rect x="40" y="40" width="580" height="118"/><rect x="214" y="246" width="128" height="330"/>
+        <rect x="436" y="384" width="186" height="96"/><rect x="434" y="566" width="102" height="168"/>
+        <rect x="214" y="604" width="178" height="130"/><rect x="40" y="250" width="86" height="190"/>
+      </g>
+      <g fill="#8fa0bd" font-size="20" text-anchor="middle">
+        <text x="330" y="105">المختبر</text><text x="278" y="420">قاعة التدريب</text><text x="529" y="438" font-size="16">مكتب الأمن</text>
+        <text x="485" y="655" font-size="17">الإدارة</text><text x="303" y="675" font-size="17">غرفة الخوادم</text><text x="83" y="350" font-size="15">الاستقبال</text>
+      </g>
+      <path d="M170 600 L170 255 Q170 200 225 200 L505 200 Q560 200 560 255 L560 285 Q560 340 505 340 L445 340 Q390 340 390 395 L390 465 Q390 520 445 520 L525 520 Q580 520 580 575 L580 725 Q580 780 525 780 L225 780 Q170 780 170 725 L170 600" fill="none" stroke="#e6edf7" stroke-width="14" stroke-linejoin="round" opacity=".85"/>
       <g id="cpMarks"></g>
-      <circle id="robot" cx="300" cy="60" r="12" fill="#38bdf8" stroke="#04111d" stroke-width="3"/>
+      <circle id="robot" cx="170" cy="640" r="18" fill="#38bdf8" stroke="#04111d" stroke-width="4"/>
     </svg>
     <div class="cps" id="cpCards"></div>
   </section>
@@ -100,7 +109,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
 
 <script>
 const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-const CP=[{n:'يدوي',x:300,y:150},{n:'المدخل',x:300,y:60},{n:'المختبر',x:530,y:150},{n:'الإدارة',x:300,y:240},{n:'غرفة الخوادم',x:70,y:150}];
+const CP=[{n:'يدوي',x:170,y:640,v:1},{n:'المدخل',x:170,y:490,v:1},{n:'المختبر',x:370,y:200,v:0},{n:'الإدارة',x:580,y:650,v:1},{n:'غرفة الخوادم',x:370,y:780,v:0}];
 const AUTH=['مفتوحة','WEP','WPA','WPA2','WPA/WPA2','WPA2-Ent','WPA3','WPA2/WPA3','WAPI','OWE','WPA3-Ent'];
 const ST={T:'موثوقة',U:'غير معروفة',R:'مشبوهة'};
 let rxChar=null, buf='', curNets=[], demoTimer=null;
@@ -111,7 +120,7 @@ function log(m){const d=new Date().toLocaleTimeString('en-GB');$('log').textCont
 function drawMap(){
   let g='', cards='';
   for(let i=1;i<=4;i++){const c=CP[i];
-    g+=`<g><rect x="${c.x-26}" y="${c.y-8}" width="52" height="16" fill="#e6edf7" opacity=".9"/><text x="${c.x}" y="${c.y+(c.y<100?-18:c.y>200?32:34)}" text-anchor="middle" fill="#8fa0bd" font-size="13">${i} · ${c.n}</text><circle id="dot${i}" cx="${c.x}" cy="${c.y}" r="6" fill="#22314f"/></g>`;
+    g+=`<g>${c.v?`<rect x="${c.x-50}" y="${c.y-14}" width="100" height="28"`:`<rect x="${c.x-14}" y="${c.y-50}" width="28" height="100"`} fill="#e6edf7"/><circle id="dot${i}" cx="${c.x+(c.v?0:42)}" cy="${c.y+(c.v?44:0)}" r="18" fill="#22314f" stroke="#e6edf7" stroke-width="2"/><text x="${c.x+(c.v?0:42)}" y="${c.y+(c.v?51:7)}" text-anchor="middle" fill="#fff" font-size="20" font-weight="700">${i}</text></g>`;
     cards+=`<div class="cp" id="card${i}"><b>${i} · ${c.n}</b><div id="cardTxt${i}">لم يُفحص</div></div>`;}
   $('cpMarks').innerHTML=g; $('cpCards').innerHTML=cards;
 }
