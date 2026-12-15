@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CyberRover · لوحة المتابعة المباشرة</title>
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CyberRover">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#0b1220;--panel:#121b2e;--line:#22314f;--text:#e6edf7;--muted:#8fa0bd;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#38bdf8}
 *{box-sizing:border-box}
@@ -39,6 +44,15 @@ td.mono{font-family:Consolas,monospace;direction:ltr;text-align:left}
 .cps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .cp{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;text-align:center;color:var(--muted)}
 .cp.ok{border-color:var(--ok);color:var(--text)}.cp.bad{border-color:var(--bad);color:#fecaca}
+main>*{min-width:0}
+html,body{overflow-x:hidden}
+@media(max-width:700px){
+ header{padding:10px 12px;gap:8px} header h1{font-size:16px} header .sp{display:none}
+ header button{flex:1 1 45%;padding:10px 8px;font-size:13px}
+ main{padding:10px;gap:10px} .stats{grid-template-columns:repeat(2,1fr)} .stat b{font-size:22px}
+ .cps{grid-template-columns:repeat(2,1fr)} #alert{font-size:15px}
+ .tblwrap{overflow-x:auto} table{min-width:560px}
+}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
 </style>
@@ -54,6 +68,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
   <button id="btnConnect" class="primary">اتصال بالروبوت (Bluetooth)</button>
   <button id="btnLearn" disabled>تعلّم الشبكات الموثوقة</button>
   <button id="btnScan" disabled>فحص يدوي</button>
+  <button id="btnSave">حفظ التقرير (Excel)</button>
   <button id="btnDemo">وضع العرض التجريبي</button>
 </header>
 
@@ -94,10 +109,10 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 0 20px}
 
   <section class="card" style="grid-column:1/-1">
     <h2 id="tblTitle">الشبكات في آخر نقطة تفتيش</h2>
-    <table>
+    <div class="tblwrap"><table>
       <thead><tr><th>الحالة</th><th>اسم الشبكة (SSID)</th><th>العنوان (BSSID)</th><th>القناة</th><th>الإشارة</th><th>التشفير</th></tr></thead>
       <tbody id="nets"><tr><td colspan="6" style="color:var(--muted)">لا توجد بيانات بعد</td></tr></tbody>
-    </table>
+    </table></div>
   </section>
 
   <section class="card" style="grid-column:1/-1">
@@ -115,6 +130,7 @@ const ST={T:'موثوقة',U:'غير معروفة',R:'مشبوهة'};
 let rxChar=null, buf='', curNets=[], demoTimer=null;
 const WIFI = location.protocol==='http:' && !location.hostname.endsWith('github.io') && location.hostname!=='localhost';
 let seq=0, wifiOk=false;
+const history=[];
 const $=id=>document.getElementById(id);
 
 function log(m){const d=new Date().toLocaleTimeString('en-GB');$('log').textContent=`[${d}] ${m}\n`+$('log').textContent;}
@@ -147,7 +163,7 @@ function handle(o){
     case 'run': $('robotState').textContent='حالة الروبوت: بدأ الجولة'; log('بدأت الجولة'); break;
     case 'cp': curNets=[]; moveRobot(o.cp); $('tblTitle').textContent=`الشبكات عند نقطة التفتيش ${o.cp} · ${(CP[o.cp]||CP[0]).n}`;
       $('robotState').textContent=`حالة الروبوت: يفحص عند ${(CP[o.cp]||CP[0]).n}`; log(`وصل إلى نقطة التفتيش ${o.cp}`); break;
-    case 'net': curNets.push(o); render(); if(o.st==='R') showAlert(o.cp,o.s); break;
+    case 'net': curNets.push(o); history.push({t:new Date(),cp:o.cp,name:(CP[o.cp]||CP[0]).n,s:o.s,b:o.b,c:o.c,r:o.r,a:AUTH[o.a]??o.a,st:ST[o.st]}); render(); if(o.st==='R') showAlert(o.cp,o.s); break;
     case 'sum': $('sN').textContent=o.n;$('sT').textContent=o.tr;$('sU').textContent=o.un;$('sR').textContent=o.ro;
       if(o.cp>=1&&o.cp<=4){const c=$('card'+o.cp);c.className='cp '+(o.ro?'bad':'ok');$('cardTxt'+o.cp).textContent=`${o.n} شبكات · ${o.ro} مشبوهة`;
         $('dot'+o.cp).setAttribute('fill',o.ro?'#ef4444':'#22c55e');}
@@ -195,6 +211,17 @@ $('btnConnect').onclick=connect;
 if(WIFI){ $('btnConnect').style.display='none'; poll(); }
 $('btnLearn').onclick=()=>{if(confirm('سيحفظ الروبوت كل الشبكات الحالية كشبكات موثوقة. متابعة؟'))send('LEARN');};
 $('btnScan').onclick=()=>send('SCAN');
+$('btnSave').onclick=()=>{
+  if(!history.length){alert('لا توجد نتائج فحص بعد');return;}
+  const head=['الوقت','نقطة التفتيش','الموقع','اسم الشبكة','BSSID','القناة','الإشارة dBm','التشفير','الحالة'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=history.map(h=>[h.t.toLocaleString('en-GB'),h.cp,h.name,h.s||'(مخفية)',h.b,h.c,h.r,h.a,h.st].map(q).join(','));
+  const csv='\ufeff'+head.map(q).join(',')+'\n'+rows.join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');
+  a.download=`CyberRover-report-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`;
+  document.body.appendChild(a);a.click();a.remove();log('حُفظ التقرير ('+history.length+' سجل)');
+};
 $('btnDemo').onclick=()=>demoTimer?stopDemo():startDemo();
 
 // ---------- demo mode (recorded patrol) ----------
