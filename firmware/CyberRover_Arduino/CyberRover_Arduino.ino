@@ -76,12 +76,23 @@ bool blocked() {
   return false;
 }
 
+// Servo "look around": centre -> left -> right -> centre (~2.4 s), then release
+void lookAround() {
+  head.attach(SERVO_PIN);
+  head.write(90);  delay(400);
+  head.write(150); delay(700);
+  head.write(30);  delay(900);
+  head.write(90);  delay(400);
+  head.detach();
+}
+
 void checkpoint() {
   stopAll();
   cp = cp % NUM_CP + 1;
   link.print("CP:"); link.println(cp);
   Serial.print("Checkpoint "); Serial.println(cp);
-  delay(SCAN_WAIT);                 // ESP32 scans Wi-Fi meanwhile
+  lookAround();                     // ESP32 scans Wi-Fi meanwhile
+  delay(SCAN_WAIT - 2400);
   motor(BASE, BASE); delay(300);    // drive off the tape
   cpCooldown = millis() + 1500;
 }
@@ -95,7 +106,7 @@ void setup() {
   pinMode(IR_L, INPUT); pinMode(IR_R, INPUT);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
   stopAll();
-  head.attach(SERVO_PIN); head.write(90); delay(500); head.detach();  // look ahead
+  lookAround();                     // servo self-test at power-on, ends facing ahead
 #if MOTOR_TEST
   // Expected: forward 1 s, spin LEFT 1 s, spin RIGHT 1 s, stop.
   // Wrong side backwards -> flip that *_FWD. Left/right swapped -> swap L_ and R_ pins.
